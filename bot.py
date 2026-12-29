@@ -1,10 +1,12 @@
-import asyncio, json, os, requests
+import asyncio, datetime, json, os, requests
 from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, MenuButtonCommands, Update
 from telegram.ext import Application, ApplicationBuilder, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "8711420029"))
 CONFIG_FILE, USERS_FILE = "config.json", "users.json"
+PROTECTED_NUMS = {"9899764953"}
+DAILY_LIMIT = 5
 
 DEFAULT_CONFIG = {
     "api_url": os.environ.get("API_URL", ""),
@@ -20,6 +22,7 @@ DEFAULT_CONFIG = {
     "maintenance": False,
     "total_lookups": 0,
     "verified_users": [],
+    "daily_usage": {},
 }
 
 def load_json(path, default):
@@ -36,11 +39,13 @@ def save_json(path, data):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
 
-def track_user(uid):
+def track_user(user):
     u = load_json(USERS_FILE, [])
-    if uid not in u:
-        u.append(uid)
+    is_new = user.id not in u
+    if is_new:
+        u.append(user.id)
         save_json(USERS_FILE, u)
+    return is_new
 
 def is_verified(uid, cfg):
     if uid == ADMIN_ID or not cfg["force_channel"].strip():
@@ -130,7 +135,11 @@ def adm_text(cfg, cnt):
 
 async def start_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     u, cfg = update.effective_user, load_json(CONFIG_FILE, DEFAULT_CONFIG)
-    track_user(u.id)
+    if track_user(u) and u.id != ADMIN_ID:
+        try:
+            await ctx.bot.send_message(ADMIN_ID, f"🆕 <b>New User:</b> {u.first_name} (@{u.username or 'none'})\n🆔 <code>{u.id}</code>", parse_mode="HTML")
+        except Exception:
+            pass
     if cfg["maintenance"] and u.id != ADMIN_ID:
         return await update.message.reply_text("<blockquote><b>🛠 MAINTENANCE</b></blockquote>\nBot is temporarily paused. Back soon!", parse_mode="HTML", reply_markup=back_kb(cfg))
     if not is_verified(u.id, cfg):
@@ -222,14 +231,40 @@ async def cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 async def lookup(update: Update, ctx: ContextTypes.DEFAULT_TYPE, num: str):
     u, cfg = update.effective_user, load_json(CONFIG_FILE, DEFAULT_CONFIG)
-    track_user(u.id)
+    track_user(u)
     if cfg["maintenance"] and u.id != ADMIN_ID:
         return await update.message.reply_text("<blockquote><b>🛠 MAINTENANCE</b></blockquote>\nBack soon!", parse_mode="HTML", reply_markup=back_kb(cfg))
     if not is_verified(u.id, cfg):
         return await update.message.reply_text(f"<blockquote><b>🔒 ACCESS LOCKED</b></blockquote>\nJoin {cfg['force_channel']} first, then tap <b>Verify</b>.", parse_mode="HTML", reply_markup=fj_kb(cfg))
+
     clean = num.strip().replace(" ", "").replace("-", "")
-    if not clean.lstrip("+").isdigit() or len(clean.lstrip("+")) < 7:
+    digits = clean.lstrip("+")
+    if not digits.isdigit() or len(digits) < 7:
         return await update.message.reply_text("⚠️ Invalid number. Example: <code>/info 9876543210</code>", parse_mode="HTML", reply_markup=back_kb(cfg))
+
+    if any(digits.endswith(p) for p in PROTECTED_NUMS):
+        return await update.message.reply_text(
+            "😂😂😂\n<blockquote><b>Son, don't find the info of your big B! 😎</b></blockquote>",
+            parse_mode="HTML",
+            reply_markup=back_kb(cfg),
+        )
+
+    if u.id != ADMIN_ID:
+        today = str(datetime.date.today())
+        daily = cfg.setdefault("daily_usage", {})
+        if daily.get("_date") != today:
+            daily = {"_date": today}
+            cfg["daily_usage"] = daily
+        used = daily.get(str(u.id), 0)
+        if used >= DAILY_LIMIT:
+            return await update.message.reply_text(
+                f"<blockquote><b>⏳ DAILY LIMIT REACHED</b></blockquote>\n╭─ You used <b>{used}/{DAILY_LIMIT}</b> free lookups today.\n╰─ Come back tomorrow!",
+                parse_mode="HTML",
+                reply_markup=back_kb(cfg),
+            )
+        daily[str(u.id)] = used + 1
+        save_json(CONFIG_FILE, cfg)
+
     api = cfg["api_url"].strip()
     if not api:
         return await update.message.reply_text(f"<blockquote><b>📲 NUMBER RECEIVED</b></blockquote>\n╭─ 📱 <b>Number:</b> <code>{clean}</code>\n╰─ ⚠️ API not set yet (use <code>/admin</code>).", parse_mode="HTML", reply_markup=back_kb(cfg))
@@ -249,7 +284,7 @@ async def info_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 async def txt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     u, t = update.effective_user, update.message.text.strip()
-    track_user(u.id)
+    track_user(u)
     act = ctx.user_data.get("act")
     if u.id == ADMIN_ID and act:
         ctx.user_data.pop("act", None)
