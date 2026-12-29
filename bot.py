@@ -160,7 +160,6 @@ async def start_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     u, cfg = update.effective_user, load_json(CONFIG_FILE, DEFAULT_CONFIG)
     is_new = track_user(u)
 
-    # Handle referral link (/start <referrer_id>)
     if is_new and ctx.args and ctx.args[0].isdigit():
         ref_id = int(ctx.args[0])
         if ref_id != u.id and str(u.id) not in cfg.get("referred_by", {}):
@@ -336,7 +335,6 @@ async def lookup(update: Update, ctx: ContextTypes.DEFAULT_TYPE, num: str):
             reply_markup=back_kb(cfg),
         )
 
-    # Points check (admin unlimited)
     cost = float(cfg.get("lookup_cost", 5.0))
     if u.id != ADMIN_ID:
         pts = get_pts(u.id, cfg)
@@ -349,4 +347,9 @@ async def lookup(update: Update, ctx: ContextTypes.DEFAULT_TYPE, num: str):
                 f"├─ 🎁 <b>1 Referral =</b> <code>{fmt_pts(cfg['referral_reward'])}</code> points\n"
                 f"╰─ 🔗 <b>Share your link to earn:</b>\n<code>{link}</code>",
                 parse_mode="HTML",
-                reply_markup=back_kb(cfg
+                reply_markup=back_kb(cfg),
+            )
+
+    api = cfg["api_url"].strip()
+    if not api:
+        return await
