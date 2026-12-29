@@ -181,4 +181,115 @@ async def cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         elif d == "a_maint":
             cfg["maintenance"] = not cfg["maintenance"]; save_json(CONFIG_FILE, cfg)
             await q.answer(f"Maintenance {'ON' if cfg['maintenance'] else 'OFF'}")
-            await edit_msg(q, adm_text
+            await edit_msg(q, adm_text(cfg, len(users)), adm_kb(cfg))
+        elif d == "a_api":
+            ctx.user_data["act"] = "api"; await q.answer()
+            await q.message.reply_text("🔌 Send new <b>API_URL</b> (or <code>clear</code>):", parse_mode="HTML", reply_markup=ckb)
+        elif d == "a_ban":
+            ctx.user_data["act"] = "ban"; await q.answer()
+            await q.message.reply_text("🖼 Send a direct <b>Banner Image URL</b> (https://... or <code>clear</code>):", parse_mode="HTML", reply_markup=ckb)
+        elif d == "a_ch":
+            ctx.user_data["act"] = "ch"; await q.answer()
+            await q.message.reply_text("📢 Send new <b>Channel username</b> (e.g. <code>@DarkXgiveawayy</code>):", parse_mode="HTML", reply_markup=ckb)
+        elif d == "a_sup":
+            ctx.user_data["act"] = "sup"; await q.answer()
+            await q.message.reply_text("👨‍💻 Send new <b>Support username</b> (e.g. <code>@toji07777</code>):", parse_mode="HTML", reply_markup=ckb)
+        elif d == "a_wel":
+            ctx.user_data["act"] = "wel"; await q.answer()
+            await q.message.reply_text("📝 Send new <b>Welcome text</b> (HTML + <code>{name}</code> supported):", parse_mode="HTML", reply_markup=ckb)
+        elif d == "a_bc":
+            ctx.user_data["act"] = "bc"; await q.answer()
+            await q.message.reply_text(f"📣 Send broadcast message for <b>{len(users)}</b> users:", parse_mode="HTML", reply_markup=ckb)
+        return
+
+    if d == "check_join":
+        mark_verified(uid, cfg); await q.answer("✅ Thanks for joining!")
+        return await send_home(q.message, q.from_user, cfg, edit=True)
+
+    await q.answer()
+    hb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 ʙᴀᴄᴋ ᴛᴏ ᴍᴇɴᴜ", callback_data="m_home")]])
+    if d == "m_home":
+        await send_home(q.message, q.from_user, cfg, edit=True)
+    elif d == "m_lookup":
+        await edit_msg(q, "<blockquote><b>🔍 NUMBER LOOKUP</b></blockquote>\n╭─ Send any phone number directly\n╰─ Or use: <code>/info 9876543210</code>", hb)
+    elif d == "m_build":
+        sup = cfg["support_user"].lstrip("@")
+        await edit_msg(q, f"<blockquote><b>⚡ ABOUT OUR BUILDER</b></blockquote>\n╭─ 🛠 Built by: <b>{cfg['support_user']}</b>\n╰─ Need a custom bot? Tap below!", back_kb(cfg, [InlineKeyboardButton(f"👨‍💻 Contact {cfg['support_user']}", url=f"https://t.me/{sup}")]))
+    elif d == "m_about":
+        await edit_msg(q, f"<blockquote><b>ℹ️ ABOUT BOT</b></blockquote>\n╭─ ⚡ Fast lookup\n├─ 👨‍💻 Builder: <b>{cfg['support_user']}</b>\n╰─ 📢 Channel: {cfg['force_channel']}", back_kb(cfg))
+    elif d == "m_help":
+        await edit_msg(q, "<blockquote><b>📖 HELP & COMMANDS</b></blockquote>\n╭─ 🚀 <code>/start</code> — Main Menu\n├─ 🔍 <code>/info &lt;num&gt;</code> — Lookup\n├─ 👨‍💻 <code>/build</code> — Developer\n╰─ ℹ️ <code>/about</code> — Bot Info", hb)
+
+async def lookup(update: Update, ctx: ContextTypes.DEFAULT_TYPE, num: str):
+    u, cfg = update.effective_user, load_json(CONFIG_FILE, DEFAULT_CONFIG)
+    track_user(u.id)
+    if cfg["maintenance"] and u.id != ADMIN_ID:
+        return await update.message.reply_text("<blockquote><b>🛠 MAINTENANCE</b></blockquote>\nBack soon!", parse_mode="HTML", reply_markup=back_kb(cfg))
+    if not is_verified(u.id, cfg):
+        return await update.message.reply_text(f"<blockquote><b>🔒 ACCESS LOCKED</b></blockquote>\nJoin {cfg['force_channel']} first, then tap <b>Verify</b>.", parse_mode="HTML", reply_markup=fj_kb(cfg))
+    clean = num.strip().replace(" ", "").replace("-", "")
+    if not clean.lstrip("+").isdigit() or len(clean.lstrip("+")) < 7:
+        return await update.message.reply_text("⚠️ Invalid number. Example: <code>/info 9876543210</code>", parse_mode="HTML", reply_markup=back_kb(cfg))
+    api = cfg["api_url"].strip()
+    if not api:
+        return await update.message.reply_text(f"<blockquote><b>📲 NUMBER RECEIVED</b></blockquote>\n╭─ 📱 <b>Number:</b> <code>{clean}</code>\n╰─ ⚠️ API not set yet (use <code>/admin</code>).", parse_mode="HTML", reply_markup=back_kb(cfg))
+    msg = await update.message.reply_text("⏳ <i>Checking number...</i>", parse_mode="HTML")
+    try:
+        r = requests.get(f"{api}{clean}" if api.endswith(("=", "/")) else f"{api}?number={clean}", timeout=15).json()
+        cfg["total_lookups"] += 1; save_json(CONFIG_FILE, cfg)
+        body = "\n".join([f"├─ <b>{k}:</b> <code>{v}</code>" for k, v in r.items()]) if isinstance(r, dict) else f"├─ {r}"
+        await msg.edit_text(f"<blockquote><b>🔍 LOOKUP RESULT</b></blockquote>\n╭─ 📱 <b>Number:</b> <code>{clean}</code>\n{body}\n╰─ ⚡ Powered by {cfg['force_channel']}"[:3900], parse_mode="HTML", reply_markup=back_kb(cfg))
+    except Exception as e:
+        await msg.edit_text(f"❌ Error: <code>{e}</code>", parse_mode="HTML", reply_markup=back_kb(cfg))
+
+async def info_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not ctx.args:
+        return await update.message.reply_text("🔍 Usage: <code>/info 9876543210</code>", parse_mode="HTML", reply_markup=back_kb(load_json(CONFIG_FILE, DEFAULT_CONFIG)))
+    await lookup(update, ctx, ctx.args[0])
+
+async def txt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    u, t = update.effective_user, update.message.text.strip()
+    track_user(u.id)
+    act = ctx.user_data.get("act")
+    if u.id == ADMIN_ID and act:
+        ctx.user_data.pop("act", None)
+        cfg = load_json(CONFIG_FILE, DEFAULT_CONFIG)
+        ab = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 ʙᴀᴄᴋ ᴛᴏ ᴀᴅᴍɪɴ", callback_data="a_ref")]])
+        if act == "api":
+            cfg["api_url"] = "" if t.lower() == "clear" else t; save_json(CONFIG_FILE, cfg)
+            await update.message.reply_text(f"✅ <b>API URL:</b> <code>{cfg['api_url'] or 'Cleared'}</code>", parse_mode="HTML", reply_markup=ab)
+        elif act == "ban":
+            cfg["banner_url"] = "" if t.lower() == "clear" else t; save_json(CONFIG_FILE, cfg)
+            await update.message.reply_text(f"✅ <b>Banner URL:</b> <code>{cfg['banner_url'] or 'Cleared'}</code>", parse_mode="HTML", reply_markup=ab)
+        elif act == "ch":
+            cfg["force_channel"] = t if t.startswith("@") else f"@{t}"; save_json(CONFIG_FILE, cfg)
+            await update.message.reply_text(f"✅ <b>Channel:</b> {cfg['force_channel']}", parse_mode="HTML", reply_markup=ab)
+        elif act == "sup":
+            cfg["support_user"] = t if t.startswith("@") else f"@{t}"; save_json(CONFIG_FILE, cfg)
+            await update.message.reply_text(f"✅ <b>Support:</b> {cfg['support_user']}", parse_mode="HTML", reply_markup=ab)
+        elif act == "wel":
+            cfg["welcome_text"] = t; save_json(CONFIG_FILE, cfg)
+            await update.message.reply_text("✅ <b>Welcome message updated!</b>", parse_mode="HTML", reply_markup=ab)
+        elif act == "bc":
+            users = load_json(USERS_FILE, [])
+            m = await update.message.reply_text(f"📣 Broadcasting to {len(users)} users...")
+            ok = fail = 0
+            for x in users:
+                try: await ctx.bot.send_message(x, t, parse_mode="HTML"); ok += 1; await asyncio.sleep(0.05)
+                except Exception: fail += 1
+            await m.edit_text(f"<blockquote><b>📊 BROADCAST DONE</b></blockquote>\n╭─ ✅ Sent: {ok}\n╰─ ❌ Failed: {fail}", parse_mode="HTML", reply_markup=ab)
+        return
+    if t.lstrip("+").replace(" ", "").replace("-", "").isdigit():
+        await lookup(update, ctx, t)
+
+def main():
+    app = ApplicationBuilder().token(BOT_TOKEN).post_init(post_init).build()
+    for cmd, fn in [("start", start_cmd), ("info", info_cmd), ("build", build_cmd), ("about", about_cmd), ("help", help_cmd), ("admin", admin_cmd), ("cancel", cancel_cmd)]:
+        app.add_handler(CommandHandler(cmd, fn))
+    app.add_handler(CallbackQueryHandler(cb))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, txt))
+    print("Number to Info bot is running...")
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()
