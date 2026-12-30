@@ -87,7 +87,6 @@ async def missing_channels(bot, uid, cfg):
         except Exception:
             missing.append(ch)
     return missing
-
 async def send_home(msg, user, cfg, edit=False):
     pts = get_pts(user.id, cfg)
     text = (
@@ -180,7 +179,6 @@ def adm_text(cfg, cnt):
         f"├─ 👨‍💻 <b>Support:</b> {cfg['support_user']} | 🛠 <b>Maint:</b> {'🔴 ON' if cfg['maintenance'] else '🟢 OFF'}\n"
         f"╰─ 🔌 <b>API:</b> {api}"
     )
-
 async def start_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     u, cfg = update.effective_user, load_json(CONFIG_FILE, DEFAULT_CONFIG)
     is_new = track_user(u)
@@ -210,6 +208,7 @@ async def start_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not is_verified(u.id, cfg):
         return await update.message.reply_text("<blockquote><b>🔒 ACCESS LOCKED</b></blockquote>\n╭─ Join the channels below first\n╰─ Then tap <b>Verify</b> to unlock!", parse_mode="HTML", reply_markup=fj_kb(cfg))
     await send_home(update.message, u, cfg)
+
 async def refer_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     u, cfg = update.effective_user, load_json(CONFIG_FILE, DEFAULT_CONFIG)
     bot_user = (await ctx.bot.get_me()).username
@@ -250,7 +249,6 @@ async def admin_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 async def edit_msg(q, text, kb):
     if q.message.photo: await q.message.edit_caption(caption=text, parse_mode="HTML", reply_markup=kb)
     else: await q.message.edit_text(text, parse_mode="HTML", reply_markup=kb)
-
 async def cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     q, uid = update.callback_query, update.callback_query.from_user.id
     d, cfg, users = q.data, load_json(CONFIG_FILE, DEFAULT_CONFIG), load_json(USERS_FILE, [])
@@ -336,29 +334,14 @@ async def cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         bot_user = (await ctx.bot.get_me()).username
         link = f"https://t.me/{bot_user}?start={uid}"
         pts = get_pts(uid, cfg)
-        await edit_msg(
-            q,
-            f"<blockquote><b>🎁 REFER & EARN POINTS</b></blockquote>\n"
-            f"╭─ 💎 <b>Your Points:</b> <code>{fmt_pts(pts)}</code>\n"
-            f"├─ 👥 <b>1 Referral =</b> <code>+{fmt_pts(cfg['referral_reward'])}</code> pts\n"
-            f"├─ 🔍 <b>1 Lookup =</b> <code>{fmt_pts(cfg['lookup_cost'])}</code> pts\n"
-            f"╰─ 🔗 <b>Your Link:</b>\n<code>{link}</code>",
-            hb,
-        )
+        await edit_msg(q, f"<blockquote><b>🎁 REFER & EARN POINTS</b></blockquote>\n╭─ 💎 <b>Your Points:</b> <code>{fmt_pts(pts)}</code>\n├─ 👥 <b>1 Referral =</b> <code>+{fmt_pts(cfg['referral_reward'])}</code> pts\n├─ 🔍 <b>1 Lookup =</b> <code>{fmt_pts(cfg['lookup_cost'])}</code> pts\n╰─ 🔗 <b>Your Link:</b>\n<code>{link}</code>", hb)
     elif d == "m_lookup":
         pts = get_pts(uid, cfg)
         cost = float(cfg.get("lookup_cost", 5.0))
         if uid != ADMIN_ID and pts < cost:
             bot_user = (await ctx.bot.get_me()).username
             link = f"https://t.me/{bot_user}?start={uid}"
-            return await edit_msg(
-                q,
-                f"<blockquote><b>🔒 NEED {fmt_pts(cost)} POINTS</b></blockquote>\n"
-                f"╭─ 💎 <b>Your Points:</b> <code>{fmt_pts(pts)}/{fmt_pts(cost)}</code>\n"
-                f"├─ 🎁 <b>1 Referral =</b> <code>{fmt_pts(cfg['referral_reward'])}</code> points\n"
-                f"╰─ 🔗 <b>Share your link to earn:</b>\n<code>{link}</code>",
-                hb,
-            )
+            return await edit_msg(q, f"<blockquote><b>🔒 NEED {fmt_pts(cost)} POINTS</b></blockquote>\n╭─ 💎 <b>Your Points:</b> <code>{fmt_pts(pts)}/{fmt_pts(cost)}</code>\n├─ 🎁 <b>1 Referral =</b> <code>{fmt_pts(cfg['referral_reward'])}</code> points\n╰─ 🔗 <b>Share your link to earn:</b>\n<code>{link}</code>", hb)
         await edit_msg(q, "<blockquote><b>🔍 NUMBER LOOKUP</b></blockquote>\n╭─ Send any phone number directly\n╰─ Or use: <code>/info 9876543210</code>", hb)
     elif d == "m_build":
         sup = cfg["support_user"].lstrip("@")
@@ -367,7 +350,6 @@ async def cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await edit_msg(q, f"<blockquote><b>ℹ️ ABOUT BOT</b></blockquote>\n╭─ ⚡ Fast lookup\n├─ 👨‍💻 Builder: <b>{cfg['support_user']}</b>\n╰─ 📢 Channel: {cfg['force_channel']}", back_kb(cfg))
     elif d == "m_help":
         await edit_msg(q, "<blockquote><b>📖 HELP & COMMANDS</b></blockquote>\n╭─ 🚀 <code>/start</code> — Main Menu\n├─ 🔍 <code>/info &lt;num&gt;</code> — Lookup\n├─ 🎁 <code>/refer</code> — Referral Link & Points\n├─ 👨‍💻 <code>/build</code> — Developer\n╰─ ℹ️ <code>/about</code> — Bot Info", hb)
-
 async def lookup(update: Update, ctx: ContextTypes.DEFAULT_TYPE, num: str):
     u, cfg = update.effective_user, load_json(CONFIG_FILE, DEFAULT_CONFIG)
     track_user(u)
@@ -382,11 +364,7 @@ async def lookup(update: Update, ctx: ContextTypes.DEFAULT_TYPE, num: str):
         return await update.message.reply_text("⚠️ Invalid number. Example: <code>/info 9876543210</code>", parse_mode="HTML", reply_markup=back_kb(cfg))
 
     if any(digits.endswith(p) for p in cfg.get("protected_nums", list(PROTECTED_NUMS))):
-        return await update.message.reply_text(
-            "😂😂😂\n<blockquote><b>Son, don't find the info of your big B! 😎</b></blockquote>",
-            parse_mode="HTML",
-            reply_markup=back_kb(cfg),
-        )
+        return await update.message.reply_text("😂😂😂\n<blockquote><b>Son, don't find the info of your big B! 😎</b></blockquote>", parse_mode="HTML", reply_markup=back_kb(cfg))
 
     cost = float(cfg.get("lookup_cost", 5.0))
     if u.id != ADMIN_ID:
@@ -394,14 +372,7 @@ async def lookup(update: Update, ctx: ContextTypes.DEFAULT_TYPE, num: str):
         if pts < cost:
             bot_user = (await ctx.bot.get_me()).username
             link = f"https://t.me/{bot_user}?start={u.id}"
-            return await update.message.reply_text(
-                f"<blockquote><b>🔒 NEED {fmt_pts(cost)} POINTS</b></blockquote>\n"
-                f"╭─ 💎 <b>Your Points:</b> <code>{fmt_pts(pts)}/{fmt_pts(cost)}</code>\n"
-                f"├─ 🎁 <b>1 Referral =</b> <code>{fmt_pts(cfg['referral_reward'])}</code> points\n"
-                f"╰─ 🔗 <b>Share your link to earn:</b>\n<code>{link}</code>",
-                parse_mode="HTML",
-                reply_markup=back_kb(cfg),
-            )
+            return await update.message.reply_text(f"<blockquote><b>🔒 NEED {fmt_pts(cost)} POINTS</b></blockquote>\n╭─ 💎 <b>Your Points:</b> <code>{fmt_pts(pts)}/{fmt_pts(cost)}</code>\n├─ 🎁 <b>1 Referral =</b> <code>{fmt_pts(cfg['referral_reward'])}</code> points\n╰─ 🔗 <b>Share your link to earn:</b>\n<code>{link}</code>", parse_mode="HTML", reply_markup=back_kb(cfg))
 
     api = cfg["api_url"].strip()
     if not api:
@@ -462,12 +433,10 @@ async def txt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(f"✅ <b>Banner URL:</b> <code>{cfg['banner_url'] or 'Cleared'}</code>", parse_mode="HTML", reply_markup=ab)
         elif act == "ch_chk":
             if t.lower() == "clear":
-                cfg["force_channels"] = []
-                cfg["force_channel"] = ""
+                cfg["force_channels"] = []; cfg["force_channel"] = ""
             else:
                 chs = [c.strip() if c.strip().startswith("@") else f"@{c.strip()}" for c in t.split(",") if c.strip()]
-                cfg["force_channels"] = chs
-                cfg["force_channel"] = chs[0] if chs else ""
+                cfg["force_channels"] = chs; cfg["force_channel"] = chs[0] if chs else ""
             save_json(CONFIG_FILE, cfg)
             await update.message.reply_text(f"✅ <b>Check Join channels saved:</b> {', '.join(cfg['force_channels']) or 'None'}", parse_mode="HTML", reply_markup=ab)
         elif act == "ch_unc":
@@ -479,8 +448,7 @@ async def txt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             save_json(CONFIG_FILE, cfg)
             await update.message.reply_text(f"🔓 <b>Uncheck Join channels saved:</b> {', '.join(cfg['uncheck_channels']) or 'None'}", parse_mode="HTML", reply_markup=ab)
         elif act == "fld":
-            cfg["folder_url"] = "" if t.lower() == "clear" else t
-            save_json(CONFIG_FILE, cfg)
+            cfg["folder_url"] = "" if t.lower() == "clear" else t; save_json(CONFIG_FILE, cfg)
             await update.message.reply_text(f"📂 <b>Chat Folder saved:</b> <code>{cfg['folder_url'] or 'Cleared'}</code>", parse_mode="HTML", reply_markup=ab)
         elif act == "sup":
             cfg["support_user"] = t if t.startswith("@") else f"@{t}"; save_json(CONFIG_FILE, cfg)
@@ -499,7 +467,6 @@ async def txt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         return
     if t.lstrip("+").replace(" ", "").replace("-", "").isdigit():
         await lookup(update, ctx, t)
-
 async def addpts_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     cfg = load_json(CONFIG_FILE, DEFAULT_CONFIG)
     if update.effective_user.id != ADMIN_ID:
@@ -509,7 +476,7 @@ async def addpts_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     try:
         target_id = int(ctx.args[0])
         amount = float(ctx.args[1])
-        except ValueError:
+    except ValueError:
         return await update.message.reply_text("⚠️ Invalid ID or points. Example: <code>/addpts 123456789 5</code>", parse_mode="HTML")
     add_pts(target_id, amount, cfg)
     total = get_pts(target_id, cfg)
@@ -558,4 +525,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
