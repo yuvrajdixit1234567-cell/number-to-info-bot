@@ -121,6 +121,7 @@ async def post_init(app: Application):
         BotCommand("admin", "⚙️ Admin Panel (Owner)"),
         BotCommand("addpts", "💎 Add Points to User (Owner)"),
         BotCommand("addnum", "🛡 Add Protected Number (Owner)"),
+        BotCommand("rmch", "🗑 Remove Channel (Owner)"),
         BotCommand("cancel", "❌ Cancel Action"),
     ])
     await app.bot.set_chat_menu_button(menu_button=MenuButtonCommands())
@@ -180,6 +181,8 @@ def adm_text(cfg, cnt):
         f"╰─ 🔌 <b>API:</b> {api}"
     )
 async def start_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not update.message:
+        return
     u, cfg = update.effective_user, load_json(CONFIG_FILE, DEFAULT_CONFIG)
     is_new = track_user(u)
 
@@ -216,6 +219,8 @@ async def start_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await send_home(update.message, u, cfg)
 
 async def refer_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not update.message:
+        return
     u, cfg = update.effective_user, load_json(CONFIG_FILE, DEFAULT_CONFIG)
     bot_user = (await ctx.bot.get_me()).username
     link = f"https://t.me/{bot_user}?start={u.id}"
@@ -230,23 +235,33 @@ async def refer_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, parse_mode="HTML", reply_markup=back_kb(cfg))
 
 async def build_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not update.message:
+        return
     cfg = load_json(CONFIG_FILE, DEFAULT_CONFIG)
     sup = cfg["support_user"].lstrip("@")
     await update.message.reply_text(f"<blockquote><b>⚡ ABOUT OUR BUILDER</b></blockquote>\n╭─ 🛠 Built by: <b>{cfg['support_user']}</b>\n╰─ Need a custom bot? Tap below!", parse_mode="HTML", reply_markup=back_kb(cfg, [InlineKeyboardButton(f"👨‍💻 Contact {cfg['support_user']}", url=f"https://t.me/{sup}")]))
 
 async def about_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not update.message:
+        return
     cfg = load_json(CONFIG_FILE, DEFAULT_CONFIG)
     await update.message.reply_text(f"<blockquote><b>ℹ️ ABOUT BOT</b></blockquote>\n╭─ ⚡ Fast number lookup\n├─ 👨‍💻 Builder: <b>{cfg['support_user']}</b>\n╰─ 📢 Channel: {cfg['force_channel']}", parse_mode="HTML", reply_markup=back_kb(cfg))
 
 async def help_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not update.message:
+        return
     cfg = load_json(CONFIG_FILE, DEFAULT_CONFIG)
     await update.message.reply_text("<blockquote><b>📖 HELP & COMMANDS</b></blockquote>\n╭─ 🚀 <code>/start</code> — Main Menu\n├─ 🔍 <code>/info &lt;num&gt;</code> — Lookup\n├─ 🎁 <code>/refer</code> — Referral Link & Points\n├─ 👨‍💻 <code>/build</code> — Developer\n╰─ ℹ️ <code>/about</code> — Bot Info", parse_mode="HTML", reply_markup=main_kb(cfg, update.effective_user.id == ADMIN_ID))
 
 async def cancel_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not update.message:
+        return
     ctx.user_data.pop("act", None)
     await update.message.reply_text("❌ Action cancelled.", reply_markup=main_kb(load_json(CONFIG_FILE, DEFAULT_CONFIG), update.effective_user.id == ADMIN_ID))
 
 async def admin_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not update.message:
+        return
     cfg = load_json(CONFIG_FILE, DEFAULT_CONFIG)
     if update.effective_user.id != ADMIN_ID:
         return await update.message.reply_text("⛔ Owner only.", reply_markup=back_kb(cfg))
@@ -357,6 +372,8 @@ async def cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     elif d == "m_help":
         await edit_msg(q, "<blockquote><b>📖 HELP & COMMANDS</b></blockquote>\n╭─ 🚀 <code>/start</code> — Main Menu\n├─ 🔍 <code>/info &lt;num&gt;</code> — Lookup\n├─ 🎁 <code>/refer</code> — Referral Link & Points\n├─ 👨‍💻 <code>/build</code> — Developer\n╰─ ℹ️ <code>/about</code> — Bot Info", hb)
 async def lookup(update: Update, ctx: ContextTypes.DEFAULT_TYPE, num: str):
+    if not update.message:
+        return
     u, cfg = update.effective_user, load_json(CONFIG_FILE, DEFAULT_CONFIG)
     track_user(u)
     if cfg["maintenance"] and u.id != ADMIN_ID:
@@ -413,11 +430,15 @@ async def lookup(update: Update, ctx: ContextTypes.DEFAULT_TYPE, num: str):
         await msg.edit_text(f"❌ Error: <code>{e}</code>", parse_mode="HTML", reply_markup=back_kb(cfg))
 
 async def info_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not update.message:
+        return
     if not ctx.args:
         return await update.message.reply_text("🔍 Usage: <code>/info 9876543210</code>", parse_mode="HTML", reply_markup=back_kb(load_json(CONFIG_FILE, DEFAULT_CONFIG)))
     await lookup(update, ctx, ctx.args[0])
 
 async def txt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not update.message or not update.message.text:
+        return
     u, t = update.effective_user, update.message.text.strip()
     track_user(u)
     act = ctx.user_data.get("act")
@@ -480,6 +501,8 @@ async def txt(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if t.lstrip("+").replace(" ", "").replace("-", "").isdigit():
         await lookup(update, ctx, t)
 async def addpts_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not update.message:
+        return
     cfg = load_json(CONFIG_FILE, DEFAULT_CONFIG)
     if update.effective_user.id != ADMIN_ID:
         return await update.message.reply_text("⛔ Owner only.", reply_markup=back_kb(cfg))
@@ -506,6 +529,8 @@ async def addpts_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         pass
 
 async def addnum_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not update.message:
+        return
     cfg = load_json(CONFIG_FILE, DEFAULT_CONFIG)
     if update.effective_user.id != ADMIN_ID:
         return await update.message.reply_text("⛔ Owner only.", reply_markup=back_kb(cfg))
@@ -526,9 +551,39 @@ async def addnum_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     else:
         await update.message.reply_text(f"ℹ️ <code>{clean}</code> is already protected.", parse_mode="HTML")
 
+async def rmch_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not update.message:
+        return
+    cfg = load_json(CONFIG_FILE, DEFAULT_CONFIG)
+    if update.effective_user.id != ADMIN_ID:
+        return await update.message.reply_text("⛔ Owner only.", reply_markup=back_kb(cfg))
+    if not ctx.args:
+        return await update.message.reply_text(
+            "🗑 Usage: <code>/rmch @channel</code>\n"
+            f"Check: <code>{', '.join(cfg.get('force_channels', [])) or 'None'}</code>\n"
+            f"Uncheck: <code>{', '.join(cfg.get('uncheck_channels', [])) or 'None'}</code>",
+            parse_mode="HTML",
+        )
+    target = ctx.args[0].strip()
+    if not target.startswith(("http", "@")):
+        target = f"@{target}"
+    removed = False
+    for key in ("force_channels", "uncheck_channels"):
+        lst = cfg.get(key, [])
+        if target in lst:
+            lst.remove(target)
+            cfg[key] = lst
+            removed = True
+    if removed:
+        cfg["force_channel"] = cfg["force_channels"][0] if cfg.get("force_channels") else ""
+        save_json(CONFIG_FILE, cfg)
+        await update.message.reply_text(f"✅ Removed: <code>{target}</code>", parse_mode="HTML")
+    else:
+        await update.message.reply_text(f"ℹ️ <code>{target}</code> not found in your channel lists.", parse_mode="HTML")
+
 def main():
     app = ApplicationBuilder().token(BOT_TOKEN).post_init(post_init).build()
-    for cmd, fn in [("start", start_cmd), ("info", info_cmd), ("refer", refer_cmd), ("build", build_cmd), ("about", about_cmd), ("help", help_cmd), ("admin", admin_cmd), ("addpts", addpts_cmd), ("addnum", addnum_cmd), ("cancel", cancel_cmd)]:
+    for cmd, fn in [("start", start_cmd), ("info", info_cmd), ("refer", refer_cmd), ("build", build_cmd), ("about", about_cmd), ("help", help_cmd), ("admin", admin_cmd), ("addpts", addpts_cmd), ("addnum", addnum_cmd), ("rmch", rmch_cmd), ("cancel", cancel_cmd)]:
         app.add_handler(CommandHandler(cmd, fn))
     app.add_handler(CallbackQueryHandler(cb))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, txt))
