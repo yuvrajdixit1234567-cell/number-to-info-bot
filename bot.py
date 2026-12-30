@@ -509,4 +509,53 @@ async def addpts_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     try:
         target_id = int(ctx.args[0])
         amount = float(ctx.args[1])
-    except ValueEr
+        except ValueError:
+        return await update.message.reply_text("⚠️ Invalid ID or points. Example: <code>/addpts 123456789 5</code>", parse_mode="HTML")
+    add_pts(target_id, amount, cfg)
+    total = get_pts(target_id, cfg)
+    await update.message.reply_text(
+        f"✅ <b>Points Added!</b>\n╭─ 🆔 User: <code>{target_id}</code>\n├─ ➕ Added: <code>+{fmt_pts(amount)}</code> pts\n╰─ 💎 New Total: <code>{fmt_pts(total)}</code> pts",
+        parse_mode="HTML",
+    )
+    try:
+        await ctx.bot.send_message(
+            target_id,
+            f"🎁 <b>Points Received!</b>\nAdmin added <b>+{fmt_pts(amount)} points</b> to your account.\n💎 Total Points: <code>{fmt_pts(total)}</code>",
+            parse_mode="HTML",
+        )
+    except Exception:
+        pass
+
+async def addnum_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    cfg = load_json(CONFIG_FILE, DEFAULT_CONFIG)
+    if update.effective_user.id != ADMIN_ID:
+        return await update.message.reply_text("⛔ Owner only.", reply_markup=back_kb(cfg))
+    if not ctx.args:
+        nums = ", ".join(cfg.get("protected_nums", list(PROTECTED_NUMS))) or "None"
+        return await update.message.reply_text(
+            f"🛡 Usage: <code>/addnum &lt;number&gt;</code>\nCurrent protected numbers: <code>{nums}</code>",
+            parse_mode="HTML",
+        )
+    clean = ctx.args[0].strip().replace(" ", "").replace("-", "").lstrip("+")
+    if not clean.isdigit() or len(clean) < 7:
+        return await update.message.reply_text("⚠️ Invalid phone number.", parse_mode="HTML")
+    pnums = cfg.setdefault("protected_nums", list(PROTECTED_NUMS))
+    if clean not in pnums:
+        pnums.append(clean)
+        save_json(CONFIG_FILE, cfg)
+        await update.message.reply_text(f"✅ <b>Protected number added:</b> <code>{clean}</code>", parse_mode="HTML")
+    else:
+        await update.message.reply_text(f"ℹ️ <code>{clean}</code> is already protected.", parse_mode="HTML")
+
+def main():
+    app = ApplicationBuilder().token(BOT_TOKEN).post_init(post_init).build()
+    for cmd, fn in [("start", start_cmd), ("info", info_cmd), ("refer", refer_cmd), ("build", build_cmd), ("about", about_cmd), ("help", help_cmd), ("admin", admin_cmd), ("addpts", addpts_cmd), ("addnum", addnum_cmd), ("cancel", cancel_cmd)]:
+        app.add_handler(CommandHandler(cmd, fn))
+    app.add_handler(CallbackQueryHandler(cb))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, txt))
+    print("Number to Info bot is running...")
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()
+
