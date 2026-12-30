@@ -205,8 +205,14 @@ async def start_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             pass
     if cfg["maintenance"] and u.id != ADMIN_ID:
         return await update.message.reply_text("<blockquote><b>🛠 MAINTENANCE</b></blockquote>\nBot is temporarily paused. Back soon!", parse_mode="HTML", reply_markup=back_kb(cfg))
-    if not is_verified(u.id, cfg):
-        return await update.message.reply_text("<blockquote><b>🔒 ACCESS LOCKED</b></blockquote>\n╭─ Join the channels below first\n╰─ Then tap <b>Verify</b> to unlock!", parse_mode="HTML", reply_markup=fj_kb(cfg))
+    if u.id != ADMIN_ID and cfg.get("force_channels", []):
+        missing = await missing_channels(ctx.bot, u.id, cfg)
+        if missing:
+            return await update.message.reply_text(
+                f"<blockquote><b>🔒 ACCESS LOCKED</b></blockquote>\n╭─ Please join: <b>{', '.join(missing)}</b>\n╰─ Then tap <b>Verify</b> to unlock!",
+                parse_mode="HTML",
+                reply_markup=fj_kb(cfg),
+            )
     await send_home(update.message, u, cfg)
 
 async def refer_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -355,8 +361,14 @@ async def lookup(update: Update, ctx: ContextTypes.DEFAULT_TYPE, num: str):
     track_user(u)
     if cfg["maintenance"] and u.id != ADMIN_ID:
         return await update.message.reply_text("<blockquote><b>🛠 MAINTENANCE</b></blockquote>\nBack soon!", parse_mode="HTML", reply_markup=back_kb(cfg))
-    if not is_verified(u.id, cfg):
-        return await update.message.reply_text("<blockquote><b>🔒 ACCESS LOCKED</b></blockquote>\nJoin the channels first, then tap <b>Verify</b>.", parse_mode="HTML", reply_markup=fj_kb(cfg))
+    if u.id != ADMIN_ID and cfg.get("force_channels", []):
+        missing = await missing_channels(ctx.bot, u.id, cfg)
+        if missing:
+            return await update.message.reply_text(
+                f"<blockquote><b>🔒 ACCESS LOCKED</b></blockquote>\n╭─ Please rejoin: <b>{', '.join(missing)}</b>\n╰─ Then tap <b>Verify</b> to continue.",
+                parse_mode="HTML",
+                reply_markup=fj_kb(cfg),
+            )
 
     clean = num.strip().replace(" ", "").replace("-", "")
     digits = clean.lstrip("+")
